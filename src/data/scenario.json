@@ -1,0 +1,58 @@
+{
+  "title": "年金「逆転」シミュレータ",
+  "subtitle": "1970年組と2020年組の支払と受給を、説明用モデルで並べて比較する",
+  "hook": "払った年金が、もう戻ってこない日",
+  "cta": "この格差、あなたはどう思う？",
+  "timeline": {
+    "startAge": 20,
+    "endAge": 90,
+    "retirementAge1970": 65,
+    "retirementAge2020": 67
+  },
+  "inflationModel": {
+    "annualRate": 0.015,
+    "referenceLabel": "1970年組の受給開始時の購買力を基準"
+  },
+  "cohorts": [
+    {
+      "id": "older",
+      "birthYear": 1970,
+      "label": "1970年生まれ",
+      "shortLabel": "1970",
+      "payColor": "#ff4d6d",
+      "getColor": "#11c5ff",
+      "accentColor": "#0f9dff",
+      "annualContribution": 489000,
+      "annualBenefit": 1420000,
+      "contributionYears": 45,
+      "benefitYears": 20,
+      "retirementAge": 65,
+      "lifeExpectancyAge": 85,
+      "collapseAge": null,
+      "finalContribution": 22005000,
+      "finalBenefit": 28400000,
+      "returnRate": 129.1,
+      "net": 6395000
+    },
+    {
+      "id": "younger",
+      "birthYear": 2020,
+      "label": "2020年生まれ",
+      "shortLabel": "2020",
+      "payColor": "#ff6b3d",
+      "getColor": "#ffd24a",
+      "accentColor": "#ff3b30",
+      "annualContribution": 706000,
+      "annualBenefit": 1038000,
+      "contributionYears": 45,
+      "benefitYears": 18,
+      "retirementAge": 67,
+      "lifeExpectancyAge": 85,
+      "collapseAge": 79,
+      "finalContribution": 31770000,
+      "finalBenefit": 18684000,
+      "returnRate": 58.8,
+      "net": -13086000
+    }
+  ]
+}

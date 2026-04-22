@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>年金「逆転」シミュレータ</title>
+  <style>
+    :root {
+      --bg: #050816;
+      --bg-deep: #02040c;
+      --panel: rgba(9, 15, 34, 0.84);
+      --line: rgba(140, 174, 255, 0.14);
+      --text: #ebf2ff;
+      --muted: rgba(220, 231, 255, 0.68);
+      --blue: #38c8ff;
+      --blue-soft: rgba(56, 200, 255, 0.18);
+      --orange: #ff7b49;
+      --orange-soft: rgba(255, 123, 73, 0.2);
+      --yellow: #ffd54a;
+      --pink: #ff5a8b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 16% 10%, rgba(56, 200, 255, 0.18), transparent 24%),
+        radial-gradient(circle at 84% 16%, rgba(255, 123, 73, 0.2), transparent 28%),
+        linear-gradient(180deg, #071021 0%, #050816 55%, #02040c 100%);
+      color: var(--text);
+      font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    body::before {
+      background:
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 30px 30px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent 82%);
+      opacity: 0.52;
+    }
+
+    body::after {
+      background: radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.42) 100%);
+    }
+
+    .screen {
+      width: min(100vw, calc(100vh * 9 / 16));
+      height: min(100vh, calc(100vw * 16 / 9));
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(8, 14, 28, 0.92), rgba(3, 6, 14, 0.98));
+      border-left: 1px solid rgba(255, 255, 255, 0.04);
+      border-right: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 0;
+      padding: 18px;
+      pointer-events: none;
+    }
+
+    .topbar {
+      display: block;
+    }
+
+    .title-box,
+    .impact-box,
+    .impact-card {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.34),
+        0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+    }
+
+    .title-box {
+      padding: 14px 16px;
+      border-radius: 24px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255, 123, 73, 0.14);
+      color: #ff9f7b;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 10px 0 0;
+      font-size: clamp(1.55rem, 4vw, 2.1rem);
+      line-height: 1.02;
+      letter-spacing: -0.05em;
+      white-space: nowrap;
+    }
+
+    .impact-wrap {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 24px;
+    }
+
+    .impact-box {
+      width: 100%;
+      padding: 10px 12px 12px;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(180deg, rgba(6, 10, 22, 0.72), rgba(4, 7, 16, 0.86));
+      box-shadow:
+        0 18px 44px rgba(0, 0, 0, 0.36),
+        0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+      backdrop-filter: blur(22px);
+    }
+
+    .impact-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .impact-kicker {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: rgba(255, 213, 74, 0.88);
+      text-transform: uppercase;
+    }
+
+    .impact-headline {
+      margin-top: 5px;
+      font-size: 1.08rem;
+      font-weight: 900;
+      line-height: 1.28;
+      min-height: calc(1.28em * 2);
+      color: #ffffff;
+    }
+
+    .impact-headline .hot {
+      color: #ff9f7b;
+      text-shadow: 0 0 14px rgba(255, 123, 73, 0.28);
+    }
+
+    .impact-age {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: rgba(220, 231, 255, 0.88);
+      white-space: nowrap;
+    }
+
+    .impact-grid {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .impact-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: 10px 10px 9px;
+      border-radius: 14px;
+      min-height: 60px;
+      background: rgba(12, 18, 37, 0.72);
+    }
+
+    .impact-card.active {
+      border-color: rgba(255, 123, 73, 0.32);
+      box-shadow:
+        0 0 0 1px rgba(255, 123, 73, 0.12) inset,
+        0 0 24px rgba(255, 123, 73, 0.14);
+    }
+
+    .impact-label {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: rgba(220, 231, 255, 0.62);
+      text-transform: uppercase;
+    }
+
+    .impact-value {
+      margin-top: 6px;
+      font-size: 1.12rem;
+      font-weight: 900;
+      line-height: 1.05;
+      min-height: calc(1.05em * 1);
+      color: #ffffff;
+    }
+
+    .impact-desc {
+      margin-top: 4px;
+      font-size: 0.74rem;
+      line-height: 1.35;
+      min-height: 0;
+      color: rgba(220, 231, 255, 0.7);
+    }
+
+    @media (max-width: 560px) {
+      .hud {
+        padding: 14px;
+      }
+
+      .impact-wrap {
+        left: 18px;
+        right: 18px;
+        bottom: 18px;
+      }
+
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+
+      h1 {
+        font-size: 1.62rem;
+      }
+
+      .impact-head {
+        align-items: flex-start;
+      }
+
+      .impact-age {
+        font-size: 0.82rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <canvas id="stage"></canvas>
+
+    <div class="hud">
+      <section class="topbar">
+        <div class="title-box">
+          <div class="eyebrow">PENSION NET CURVE / DARK MODE</div>
+          <h1>支払で沈み、受給で戻る年金</h1>
+        </div>
+      </section>
+
+      <section class="impact-wrap">
+        <div class="impact-box" id="impactBox">
+          <div class="impact-head">
+            <div>
+              <div class="impact-kicker" id="subtitleKicker">TRIPLE HIT / 2020</div>
+              <div class="impact-headline" id="subtitleMain">多く払う。少なく戻る。その間に<span class="hot">物価は上がる</span>。</div>
+            </div>
+            <div class="impact-age" id="gapValue">+¥0</div>
+          </div>
+          <div class="impact-grid">
+            <div class="impact-card">
+              <div class="impact-label">支払差</div>
+              <div class="impact-value" id="payDiffValue">+0万/年</div>
+            </div>
+            <div class="impact-card">
+              <div class="impact-label">受給差</div>
+              <div class="impact-value" id="benefitDiffValue">-0万/年</div>
+            </div>
+            <div class="impact-card">
+              <div class="impact-label">推定物価上昇</div>
+              <div class="impact-value" id="inflationValue">+0%</div>
+            </div>
+            <div class="impact-card active">
+              <div class="impact-label">実質受給差</div>
+              <div class="impact-value" id="realBenefitGapValue">-0万/年</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+
+    const gapValue = document.getElementById("gapValue");
+    const payDiffValue = document.getElementById("payDiffValue");
+    const benefitDiffValue = document.getElementById("benefitDiffValue");
+    const inflationValue = document.getElementById("inflationValue");
+    const realBenefitGapValue = document.getElementById("realBenefitGapValue");
+    const subtitleKicker = document.getElementById("subtitleKicker");
+    const subtitleMain = document.getElementById("subtitleMain");
+    const topbar = document.querySelector(".topbar");
+    const impactBox = document.getElementById("impactBox");
+    const params = new URLSearchParams(window.location.search);
+    const fixedAge = Number(params.get("age"));
+    const hasFixedAge = Number.isFinite(fixedAge) && fixedAge >= 20 && fixedAge <= 90;
+
+    const state = {
+      scenario: null,
+      startTime: performance.now(),
+      durationMs: 24000
+    };
+
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const easeInOut = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
+
+    const formatCurrency = (value) => {
+      const sign = value >= 0 ? "+" : "-";
+      return `${sign}¥${Math.round(Math.abs(value) / 10000)}万`;
+    };
+
+    const formatAxisMoney = (value) => {
+      if (value === 0) {
+        return "0";
+      }
+      return `${Math.round(value / 10000)}万`;
+    };
+
+    const formatAnnualMoney = (value) => {
+      const sign = value >= 0 ? "+" : "-";
+      return `${sign}${(Math.abs(value) / 10000).toFixed(1)}万/年`;
+    };
+
+    const formatPercent = (value) => `+${(value * 100).toFixed(1)}%`;
+
+    function getDerivedMetrics() {
+      const older = state.scenario.cohorts[0];
+      const younger = state.scenario.cohorts[1];
+      const annualRate = state.scenario.inflationModel.annualRate;
+      const olderRetirementYear = older.birthYear + older.retirementAge;
+      const youngerRetirementYear = younger.birthYear + younger.retirementAge;
+      const inflationYears = youngerRetirementYear - olderRetirementYear;
+      const inflationFactor = Math.pow(1 + annualRate, inflationYears);
+      const cumulativeInflation = inflationFactor - 1;
+      const realYoungBenefit = younger.annualBenefit / inflationFactor;
+      return {
+        payDiff: younger.annualContribution - older.annualContribution,
+        benefitDiff: younger.annualBenefit - older.annualBenefit,
+        cumulativeInflation,
+        realBenefitGap: realYoungBenefit - older.annualBenefit,
+        inflationYears
+      };
+    }
+
+    function resize() {
+      const ratio = window.devicePixelRatio || 1;
+      const { clientWidth, clientHeight } = canvas;
+      canvas.width = Math.round(clientWidth * ratio);
+      canvas.height = Math.round(clientHeight * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function loadScenario() {
+      return fetch("./data/scenario.json").then((res) => res.json());
+    }
+
+    function calcNet(cohort, age) {
+      const contributionYears = clamp(age - 20, 0, cohort.contributionYears);
+      const benefitYears = clamp(age - cohort.retirementAge, 0, cohort.benefitYears);
+      const contribution = contributionYears * cohort.annualContribution;
+      const benefit = benefitYears * cohort.annualBenefit;
+      return {
+        contribution,
+        benefit,
+        net: benefit - contribution
+      };
+    }
+
+    function ageToX(age, chart) {
+      return chart.x + ((age - chart.startAge) / (chart.endAge - chart.startAge)) * chart.width;
+    }
+
+    function valueToY(value, chart, minValue, maxValue) {
+      const ratio = (value - minValue) / (maxValue - minValue);
+      return chart.y + chart.height - ratio * chart.height;
+    }
+
+    function drawRoundedRect(x, y, width, height, radius, fillStyle, strokeStyle) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + width, y, x + width, y + height, radius);
+      ctx.arcTo(x + width, y + height, x, y + height, radius);
+      ctx.arcTo(x, y + height, x, y, radius);
+      ctx.arcTo(x, y, x + width, y, radius);
+      ctx.closePath();
+      if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.stroke();
+      }
+    }
+
+    function collectSeries(cohort) {
+      const points = [];
+      for (let age = state.scenario.timeline.startAge; age <= state.scenario.timeline.endAge; age += 1) {
+        const totals = calcNet(cohort, age);
+        points.push({ age, net: totals.net });
+      }
+      return points;
+    }
+
+    function getRange(seriesList) {
+      const values = seriesList.flatMap((series) => series.map((point) => point.net));
+      const minValue = Math.min(...values, 0);
+      const maxValue = Math.max(...values, 0);
+      const span = Math.max(maxValue - minValue, 1);
+      const padding = span * 0.14;
+      return {
+        min: minValue - padding,
+        max: maxValue + padding
+      };
+    }
+
+    function drawGrid(chart, range) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(140, 174, 255, 0.12)";
+      ctx.fillStyle = "rgba(220, 231, 255, 0.48)";
+      ctx.lineWidth = 1;
+      ctx.font = "700 11px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+
+      const yTicks = 5;
+      for (let i = 0; i <= yTicks; i += 1) {
+        const ratio = i / yTicks;
+        const value = range.max - (range.max - range.min) * ratio;
+        const y = chart.y + chart.height * ratio;
+        ctx.beginPath();
+        ctx.moveTo(chart.x, y);
+        ctx.lineTo(chart.x + chart.width, y);
+        ctx.stroke();
+        ctx.fillText(formatAxisMoney(value), chart.x - 48, y + 4);
+      }
+
+      for (let age = chart.startAge; age <= chart.endAge; age += 10) {
+        const x = ageToX(age, chart);
+        ctx.beginPath();
+        ctx.moveTo(x, chart.y);
+        ctx.lineTo(x, chart.y + chart.height);
+        ctx.stroke();
+        ctx.fillText(`${age}`, x - 8, chart.y + chart.height + 18);
+      }
+
+      const zeroY = valueToY(0, chart, range.min, range.max);
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(chart.x, zeroY);
+      ctx.lineTo(chart.x + chart.width, zeroY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMarker(chart, age, color, label, yOffset) {
+      const x = ageToX(age, chart);
+      ctx.save();
+      ctx.setLineDash([5, 6]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, chart.y);
+      ctx.lineTo(x, chart.y + chart.height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = color;
+      ctx.font = "800 10px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+      ctx.fillText(label, x + 6, chart.y + yOffset);
+      ctx.restore();
+    }
+
+    function drawLegend(chart) {
+      const items = [
+        { label: "1970年生まれ", color: state.scenario.cohorts[0].accentColor },
+        { label: "2020年生まれ", color: state.scenario.cohorts[1].accentColor }
+      ];
+
+      ctx.save();
+      ctx.font = "800 12px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+      items.forEach((item, index) => {
+        const x = chart.x + index * 144;
+        const y = chart.legendY;
+        ctx.beginPath();
+        ctx.strokeStyle = item.color;
+        ctx.lineWidth = 4;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 28, y);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(220, 231, 255, 0.76)";
+        ctx.fillText(item.label, x + 36, y + 4);
+      });
+      ctx.restore();
+    }
+
+    function drawSeries(series, chart, range, ageLimit, color, glow) {
+      const active = [];
+      for (const point of series) {
+        const mapped = {
+          x: ageToX(point.age, chart),
+          y: valueToY(point.net, chart, range.min, range.max)
+        };
+        if (point.age <= ageLimit) {
+          active.push(mapped);
+        }
+      }
+
+      if (active.length > 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(active[0].x, active[0].y);
+        for (let i = 1; i < active.length; i += 1) {
+          ctx.lineTo(active[i].x, active[i].y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = 18;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      return active[active.length - 1];
+    }
+
+    function drawPoint(point, color) {
+      if (!point) {
+        return;
+      }
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawLabel(point, text, color, dx, dy) {
+      if (!point) {
+        return;
+      }
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.font = "800 12px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+      ctx.fillText(text, point.x + dx, point.y + dy);
+      ctx.restore();
+    }
+
+    function drawCurrentAge(chart, age) {
+      const x = ageToX(age, chart);
+      ctx.save();
+      ctx.strokeStyle = "rgba(234, 241, 255, 0.42)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, chart.y);
+      ctx.lineTo(x, chart.y + chart.height);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGapBridge(olderPoint, youngerPoint, gapText) {
+      if (!olderPoint || !youngerPoint) {
+        return;
+      }
+
+      const x = olderPoint.x;
+      const topY = Math.min(olderPoint.y, youngerPoint.y);
+      const bottomY = Math.max(olderPoint.y, youngerPoint.y);
+      const midY = (topY + bottomY) / 2;
+      const width = 12;
+
+      ctx.save();
+      const gradient = ctx.createLinearGradient(x, topY, x, bottomY);
+      gradient.addColorStop(0, "rgba(56, 200, 255, 0.82)");
+      gradient.addColorStop(1, "rgba(255, 123, 73, 0.82)");
+      ctx.fillStyle = "rgba(255,255,255,0.04)";
+      ctx.fillRect(x - width / 2, topY, width, bottomY - topY);
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 4;
+      ctx.shadowColor = "rgba(255,255,255,0.18)";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(x, topY);
+      ctx.lineTo(x, bottomY);
+      ctx.stroke();
+
+      ctx.lineWidth = 2;
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath();
+      ctx.moveTo(x - 10, topY);
+      ctx.lineTo(x + 10, topY);
+      ctx.moveTo(x - 10, bottomY);
+      ctx.lineTo(x + 10, bottomY);
+      ctx.stroke();
+
+      const labelWidth = 92;
+      const labelHeight = 30;
+      const labelX = x - labelWidth - 14;
+      const labelY = midY - labelHeight / 2;
+      drawRoundedRect(
+        labelX,
+        labelY,
+        labelWidth,
+        labelHeight,
+        10,
+        "rgba(7, 12, 26, 0.92)",
+        "rgba(255,255,255,0.12)"
+      );
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 12px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(gapText, labelX + labelWidth / 2, labelY + 19);
+      ctx.textAlign = "left";
+      ctx.restore();
+    }
+
+    function drawNotes(chart) {
+      ctx.save();
+      ctx.fillStyle = "rgba(220, 231, 255, 0.58)";
+      ctx.font = "700 12px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("年齢", chart.x + chart.width / 2, chart.y + chart.height + 28);
+      ctx.restore();
+    }
+
+    function drawStage(age) {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      ctx.clearRect(0, 0, width, height);
+
+      const topOffset = Math.max(118, Math.ceil(topbar.getBoundingClientRect().height) + 22);
+      const panelX = 18;
+      const panelY = topOffset;
+      const panelWidth = width - 36;
+      const panelHeight = height - topOffset - 22;
+      const bottomReserved = Math.ceil(impactBox.getBoundingClientRect().height) + 28;
+      const chart = {
+        x: panelX + 56,
+        y: panelY + 84,
+        width: panelWidth - 78,
+        height: panelHeight - 108 - bottomReserved,
+        legendY: panelY + 64,
+        startAge: state.scenario.timeline.startAge,
+        endAge: state.scenario.timeline.endAge
+      };
+
+      drawRoundedRect(
+        panelX,
+        panelY,
+        panelWidth,
+        panelHeight,
+        28,
+        "rgba(10, 17, 38, 0.8)",
+        "rgba(140, 174, 255, 0.14)"
+      );
+
+      ctx.save();
+      ctx.fillStyle = "rgba(234, 241, 255, 0.92)";
+      ctx.font = "900 20px 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+      ctx.fillText("2世代の純損益ライン", panelX + 18, panelY + 30);
+      ctx.restore();
+
+      const older = state.scenario.cohorts[0];
+      const younger = state.scenario.cohorts[1];
+      const olderSeries = collectSeries(older);
+      const youngerSeries = collectSeries(younger);
+      const range = getRange([olderSeries, youngerSeries]);
+
+      drawLegend(chart);
+      drawGrid(chart, range);
+      drawMarker(chart, older.retirementAge, "rgba(255, 213, 74, 0.92)", `1970 ${older.retirementAge}`, 12);
+      drawMarker(chart, younger.retirementAge, "rgba(255, 90, 139, 0.92)", `2020 ${younger.retirementAge}`, 26);
+      drawCurrentAge(chart, age);
+
+      const olderPoint = drawSeries(olderSeries, chart, range, age, older.accentColor, "rgba(56, 200, 255, 0.45)");
+      const youngerPoint = drawSeries(youngerSeries, chart, range, age, younger.accentColor, "rgba(255, 123, 73, 0.45)");
+
+      drawGapBridge(olderPoint, youngerPoint, formatCurrency(calcNet(older, age).net - calcNet(younger, age).net));
+      drawPoint(olderPoint, older.accentColor);
+      drawPoint(youngerPoint, younger.accentColor);
+      drawLabel(olderPoint, "1970", older.accentColor, 10, -12);
+      drawLabel(youngerPoint, "2020", younger.accentColor, 10, 18);
+      drawNotes(chart);
+    }
+
+    function updateHud(age) {
+      const older = calcNet(state.scenario.cohorts[0], age);
+      const younger = calcNet(state.scenario.cohorts[1], age);
+      const derived = getDerivedMetrics();
+      gapValue.textContent = `差額 ${formatCurrency(older.net - younger.net)}`;
+      payDiffValue.textContent = formatAnnualMoney(derived.payDiff);
+      benefitDiffValue.textContent = formatAnnualMoney(derived.benefitDiff);
+      inflationValue.textContent = formatPercent(derived.cumulativeInflation);
+      realBenefitGapValue.textContent = formatAnnualMoney(derived.realBenefitGap);
+
+      if (age < 45) {
+        subtitleKicker.textContent = "PAY MORE / 2020";
+        subtitleMain.innerHTML = `<span class="hot">一回あたりの支払額</span>が、もう重い。`;
+        return;
+      }
+
+      if (age < 67) {
+        subtitleKicker.textContent = "PAY MORE";
+        subtitleMain.innerHTML = `2020年組は <span class="hot">+${(derived.payDiff / 10000).toFixed(1)}万円/年</span> 多く払う。`;
+        return;
+      }
+
+      if (age < 79) {
+        subtitleKicker.textContent = "GET LESS";
+        subtitleMain.innerHTML = `受給が始まっても、<span class="hot">${(Math.abs(derived.benefitDiff) / 10000).toFixed(1)}万円/年</span> 少ない。`;
+        return;
+      }
+
+      subtitleKicker.textContent = "TRIPLE HIT";
+      subtitleMain.innerHTML = `<span class="hot">多く払う</span>。<span class="hot">少なく戻る</span>。その間に <span class="hot">物価は${formatPercent(derived.cumulativeInflation)}</span> 上がる。`;
+    }
+
+    function tick(now) {
+      if (!state.scenario) {
+        requestAnimationFrame(tick);
+        return;
+      }
+
+      const elapsed = (now - state.startTime) % state.durationMs;
+      const t = elapsed / state.durationMs;
+      const age = hasFixedAge
+        ? fixedAge
+        : lerp(
+            state.scenario.timeline.startAge,
+            state.scenario.timeline.endAge,
+            easeInOut(t)
+          );
+
+      drawStage(age);
+      updateHud(age);
+      requestAnimationFrame(tick);
+    }
+
+    loadScenario()
+      .then((scenario) => {
+        state.scenario = scenario;
+        resize();
+        requestAnimationFrame(tick);
+      })
+      .catch(() => {
+        gapValue.textContent = "LOAD ERR";
+        subtitleMain.innerHTML = "シナリオ読込失敗";
+      });
+
+    window.addEventListener("resize", resize);
+  </script>
+</body>
+</html>
